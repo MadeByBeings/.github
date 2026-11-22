@@ -95,10 +95,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      # pnpm/action-setup fails with "Multiple versions of pnpm specified" when a version is passed
+      # and package.json also pins one in packageManager. The repo's own pin wins.
+      - name: Resolve pnpm version
+        id: pnpm
+        shell: bash
+        env:
+          PNPM_VERSION_INPUT: ${{ inputs.pnpm_version }}
+        run: |
+          if [ -n "$PNPM_VERSION_INPUT" ] && ! grep -q '"packageManager"' package.json; then
+            echo "version=$PNPM_VERSION_INPUT" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: ${{ inputs.pnpm_version }}
+          version: ${{ steps.pnpm.outputs.version }}
 
       - name: Setup Node
         uses: actions/setup-node@v4
