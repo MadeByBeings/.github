@@ -68,6 +68,11 @@ on:
         required: false
         type: string
         default: ""
+      runner:
+        description: Runner label. Empty uses the org variable CI_RUNNER, then ubuntu-latest
+        required: false
+        type: string
+        default: ""
       force_javascript_actions_to_node24:
         description: Opt in to forcing JavaScript actions onto Node 24
         required: false
@@ -84,7 +89,7 @@ permissions:
 jobs:
   quality:
     name: Typecheck, Audit, Build
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.timeout_minutes }}
     concurrency:
       group: site-ci-${{ github.repository }}-${{ github.ref }}
@@ -152,27 +157,45 @@ jobs:
         shell: bash
         run: ${{ inputs.prepare_command }}
 
+      # Preferred entry point: one local command, the same one local_ci.sh runs.
+      # Repos without a "ci" script keep the legacy step sequence below.
+      - name: Detect ci script
+        id: entry
+        shell: bash
+        run: |
+          if node -e 'process.exit(require("./package.json").scripts?.ci ? 0 : 1)'; then
+            echo "has_ci=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_ci=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run ci
+        if: steps.entry.outputs.has_ci == 'true'
+        run: pnpm run ci
+
       - name: Typecheck
+        if: steps.entry.outputs.has_ci != 'true'
         shell: bash
         run: ${{ inputs.typecheck_command }}
 
       - name: Tailwind arbitrary value audit
-        if: inputs.tailwind_audit_mode != 'off'
+        if: steps.entry.outputs.has_ci != 'true' && inputs.tailwind_audit_mode != 'off'
         continue-on-error: ${{ inputs.tailwind_audit_mode == 'soft' }}
         shell: bash
         run: ${{ inputs.tailwind_audit_command }}
 
       - name: Additional audits
-        if: inputs.extra_audit_commands != ''
+        if: steps.entry.outputs.has_ci != 'true' && inputs.extra_audit_commands != ''
         shell: bash
         run: ${{ inputs.extra_audit_commands }}
 
       - name: Non-blocking audits
-        if: inputs.soft_audit_commands != ''
+        if: steps.entry.outputs.has_ci != 'true' && inputs.soft_audit_commands != ''
         continue-on-error: true
         shell: bash
         run: ${{ inputs.soft_audit_commands }}
 
       - name: Build
+        if: steps.entry.outputs.has_ci != 'true'
         shell: bash
         run: ${{ inputs.build_command }}

@@ -1,5 +1,9 @@
 name: Deploy dev site
 
+# DEPRECATED: dev-site deploys move to the Conductor GitHub webhook (the same
+# pattern as Vercel), which costs no Actions minutes. Do not wire this workflow
+# into new sites. Existing callers keep working until they are migrated.
+
 # Reusable workflow: deploys a Beings dev site by calling the devctl control
 # plane (https://devctl.dev.madebybeings.com/deploy), which pulls the branch,
 # restarts the dev server in place, and re-applies its Caddy route.
@@ -49,6 +53,11 @@ on:
         required: false
         type: string
         default: next
+      runner:
+        description: Runner label. Empty uses the org variable CI_RUNNER, then ubuntu-latest
+        required: false
+        type: string
+        default: ""
       ref:
         description: Git ref to deploy
         required: false
@@ -68,9 +77,12 @@ on:
 jobs:
   deploy:
     name: devctl deploy
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
+      - name: Deprecation notice
+        run: echo "::warning::deploy-dev-site.yml is deprecated. Use the Conductor webhook deploy."
+
       - name: Trigger devctl deploy
         env:
           DEVCTL_SECRET: ${{ secrets.DEVCTL_SHARED_SECRET }}

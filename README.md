@@ -281,3 +281,11 @@ Build steps run first: `npm ci && npm run build` when a `package.json` build scr
 The `Version:` header in the main PHP file, or `style.css` for themes, is canonical. The tag should match it, for example `v1.2.3` and `Version: 1.2.3`.
 
 The Plugin Update Checker library on client sites compares the GitHub release tag against the installed header version.
+
+## Runner selection and `pnpm run ci`
+
+Both reusable workflows take a `runner` input. When empty it falls back to the org variable `CI_RUNNER`, then `ubuntu-latest`. Set `CI_RUNNER` to a self-hosted label to run without GitHub-hosted minutes.
+
+`site-ci.yml` runs `pnpm run ci` when the caller's `package.json` defines a `ci` script. Repos without one keep the legacy typecheck, audit and build steps.
+
+`deploy-dev-site.yml` is deprecated in favour of the Conductor webhook deploy. Do not wire it into new sites.
