@@ -79,6 +79,9 @@ jobs:
     name: devctl deploy
     runs-on: ${{ inputs.runner || vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
+    concurrency:
+      group: deploy-dev-site-${{ github.repository }}-${{ github.ref }}
+      cancel-in-progress: true
     steps:
       - name: Deprecation notice
         run: echo "::warning::deploy-dev-site.yml is deprecated. Use the Conductor webhook deploy."
